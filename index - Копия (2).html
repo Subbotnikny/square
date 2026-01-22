@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Квадратная волна | Анимированные обои</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+  }
+  
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  
+  /* Скрываемые элементы управления */
+  .controls {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.7);
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 15px 25px;
+    border-radius: 10px;
+    backdrop-filter: blur(5px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    z-index: 100;
+    max-width: 90%;
+  }
+  
+  .controls:hover {
+    opacity: 1;
+  }
+  
+  .controls.visible {
+    opacity: 0.7;
+  }
+  
+  .controls.hidden {
+    opacity: 0;
+  }
+  
+  .controls h3 {
+    margin: 0 0 10px 0;
+    font-weight: 400;
+    color: #fff;
+  }
+  
+  .controls p {
+    margin: 5px 0;
+    line-height: 1.4;
+  }
+  
+  .hotkeys {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  
+  .key {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  
+  /* Индикатор режима */
+  .mode-indicator {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    color: white;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 8px 15px;
+    border-radius: 5px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  
+  /* Кнопка полноэкранного режима */
+  .fullscreen-btn {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    border: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s;
+    z-index: 100;
+  }
+  
+  .fullscreen-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    transform: scale(1.1);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="controls hidden">
+  <h3>Квадратная волна</h3>
+  <p>Все квадраты вращаются с разными скоростями и фазами</p>
+  <p>Идеально для использования в качестве живых обоев</p>
+  <div class="hotkeys">
+    <div class="key">Пробел: Пауза/Пуск</div>
+    <div class="key">↑↓: Скорость волны</div>
+    <div class="key">←→: Амплитуда</div>
+    <div class="key">R: Случайные цвета</div>
+    <div class="key">C: Следующая палитра</div>
+    <div class="key">M: Режим обоев/Анимации</div>
+    <div class="key">ESC: Скрыть/Показать меню</div>
+  </div>
+</div>
+
+<div class="mode-indicator"></div>
+
+<button class="fullscreen-btn" title="Полноэкранный режим">⛶</button>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const controls = document.querySelector('.controls');
+const modeIndicator = document.querySelector('.mode-indicator');
+const fullscreenBtn = document.querySelector('.fullscreen-btn');
+
+// ---------- РАЗМЕРЫ ----------
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- ПАРАМЕТРЫ ----------
+const params = {
+  numSquares: 60,
+  waveSpeed: 0.8,
+  waveAmplitude: 0.8,
+  sizeRatio: 0.93,
+  outerSizeRatio: 0.7,
+  lineWidth: 1.2,
+  outerSquareSpeed: 0.2,
+  backgroundAlpha: 0.03,
+  colorPaletteIndex: 0,
+  isWallpaperMode: true
+};
+
+// Цветовые палитры для обоев
+const colorPalettes = [
+  // Палитра 1: Космическая
+  [
+    {h: 200, s: 80, l: 70},  // Голубой
+    {h: 240, s: 70, l: 65},  // Синий
+    {h: 280, s: 60, l: 65},  // Фиолетовый
+    {h: 320, s: 70, l: 70},  // Розовый
+    {h: 0, s: 70, l: 65}     // Красный
+  ],
+  // Палитра 2: Океанская
+  [
+    {h: 180, s: 80, l: 65},
+    {h: 190, s: 75, l: 60},
+    {h: 200, s: 70, l: 65},
+    {h: 210, s: 65, l: 60},
+    {h: 220, s: 60, l: 55}
+  ],
+  // Палитра 3: Закатная
+  [
+    {h: 350, s: 80, l: 70},
+    {h: 10, s: 85, l: 65},
+    {h: 30, s: 90, l: 65},
+    {h: 50, s: 85, l: 70},
+    {h: 70, s: 80, l: 65}
+  ],
+  // Палитра 4: Неоновая
+  [
+    {h: 120, s: 100, l: 60},
+    {h: 150, s: 100, l: 60},
+    {h: 180, s: 100, l: 60},
+    {h: 210, s: 100, l: 60},
+    {h: 240, s: 100, l: 60}
+  ],
+  // Палитра 5: Монохромная
+  [
+    {h: 0, s: 0, l: 90},
+    {h: 0, s: 0, l: 80},
+    {h: 0, s: 0, l: 70},
+    {h: 0, s: 0, l: 60},
+    {h: 0, s: 0, l: 50}
+  ],
+  // Палитра 6: Радужная
+  [
+    {h: 0, s: 100, l: 60},
+    {h: 60, s: 100, l: 60},
+    {h: 120, s: 100, l: 60},
+    {h: 180, s: 100, l: 60},
+    {h: 240, s: 100, l: 60},
+    {h: 300, s: 100, l: 60}
+  ]
+];
+
+// ---------- ИНИЦИАЛИЗАЦИЯ КВАДРАТОВ ----------
+let squares = [];
+
+function getColorForSquare(index, total, time) {
+  const palette = colorPalettes[params.colorPaletteIndex];
+  const colorIndex = Math.floor((index / total) * palette.length);
+  const color = palette[colorIndex % palette.length];
+  
+  // Добавляем легкую пульсацию для обоев
+  if (params.isWallpaperMode) {
+    const pulse = Math.sin(time * 0.5 + index * 0.1) * 5;
+    return `hsla(${color.h}, ${color.s}%, ${color.l + pulse}%, ${0.1 + 0.9 * (1 - index/total)})`;
+  }
+  
+  return `hsla(${color.h}, ${color.s}%, ${color.l}%, ${0.1 + 0.9 * (1 - index/total)})`;
+}
+
+function initSquares() {
+  squares = [];
+  const outerSize = Math.min(canvas.width, canvas.height) * params.outerSizeRatio;
+  let currentSize = outerSize;
+  
+  // Внешний квадрат (тоже вращается, но медленнее)
+  squares.push({
+    size: outerSize,
+    rotation: 0,
+    rotationSpeed: params.outerSquareSpeed,
+    delay: 0,
+    maxRotation: Math.PI / 4,
+    isOuter: true,
+    color: getColorForSquare(0, params.numSquares, 0)
+  });
+  
+  // Внутренние квадраты
+  for (let i = 1; i < params.numSquares; i++) {
+    currentSize *= params.sizeRatio;
+    
+    // Разные максимальные углы для разнообразия
+    const maxRotation = Math.PI / 4 * (0.7 + Math.random() * 0.3);
+    
+    // Разные скорости и фазы для волнового эффекта
+    const rotationSpeed = 0.5 + Math.random() * 1.5;
+    const delay = i * 0.2;
+    
+    squares.push({
+      size: currentSize,
+      rotation: 0,
+      rotationSpeed: rotationSpeed,
+      delay: delay,
+      maxRotation: maxRotation,
+      isOuter: false,
+      color: getColorForSquare(i, params.numSquares, 0)
+    });
+  }
+}
+
+// ---------- РИСОВАНИЕ ----------
+function drawSquare(square, time) {
+  ctx.save();
+  
+  // Устанавливаем цвет и толщину
+  ctx.strokeStyle = square.color;
+  ctx.lineWidth = square.isOuter ? 3 : params.lineWidth;
+  ctx.lineJoin = 'round';
+  
+  // Обновляем вращение
+  if (params.isWallpaperMode) {
+    // Для режима обоев - плавное непрерывное вращение
+    square.rotation += square.rotationSpeed * 0.01;
+  } else {
+    // Для анимационного режима - волновое движение
+    const wave = Math.sin(time * params.waveSpeed - square.delay);
+    square.rotation = wave * square.maxRotation * params.waveAmplitude;
+  }
+  
+  // Применяем вращение
+  ctx.rotate(square.rotation);
+  
+  // Рисуем квадрат
+  ctx.beginPath();
+  const size = square.size;
+  ctx.rect(-size/2, -size/2, size, size);
+  
+  // Для внешнего квадрата добавляем свечение
+  if (square.isOuter) {
+    ctx.shadowColor = square.color;
+    ctx.shadowBlur = 15;
+  }
+  
+  ctx.stroke();
+  
+  ctx.restore();
+}
+
+// ---------- АНИМАЦИЯ ----------
+let time = 0;
+let animationId = null;
+let lastTime = 0;
+
+function animate(currentTime) {
+  // Вычисляем дельту времени для плавной анимации
+  const deltaTime = lastTime ? (currentTime - lastTime) / 1000 : 0;
+  lastTime = currentTime;
+  
+  // Для режима обоев используем более темный фон с меньшей прозрачностью
+  if (params.isWallpaperMode) {
+    ctx.fillStyle = `rgba(0, 0, 0, ${params.backgroundAlpha})`;
+  } else {
+    ctx.fillStyle = `rgba(0, 0, 0, 0.05)`;
+  }
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // Переводим начало координат в центр
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  
+  // Обновляем цвета для пульсации (только в режиме обоев)
+  if (params.isWallpaperMode) {
+    for (let i = 0; i < squares.length; i++) {
+      squares[i].color = getColorForSquare(i, squares.length, time);
+    }
+  }
+  
+  // Рисуем все квадраты от внешнего к внутреннему
+  for (let i = squares.length - 1; i >= 0; i--) {
+    drawSquare(squares[i], time);
+  }
+  
+  ctx.restore();
+  
+  // Увеличиваем время
+  time += deltaTime * params.waveSpeed;
+  
+  // Продолжаем анимацию
+  animationId = requestAnimationFrame(animate);
+}
+
+// ---------- УПРАВЛЕНИЕ ----------
+function showModeIndicator(text) {
+  modeIndicator.textContent = text;
+  modeIndicator.style.opacity = 1;
+  setTimeout(() => {
+    modeIndicator.style.opacity = 0;
+  }, 2000);
+}
+
+function toggleControls() {
+  controls.classList.toggle('hidden');
+  controls.classList.toggle('visible');
+}
+
+// Обработка клавиатуры
+window.addEventListener('keydown', (e) => {
+  e.preventDefault();
+  
+  switch(e.key) {
+    case ' ': // Пробел - пауза/пуск
+      if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+        showModeIndicator('⏸ Пауза');
+      } else {
+        lastTime = 0;
+        animationId = requestAnimationFrame(animate);
+        showModeIndicator('▶ Воспроизведение');
+      }
+      break;
+      
+    case 'ArrowUp': // Вверх - увеличить скорость
+      params.waveSpeed = Math.min(3, params.waveSpeed + 0.1);
+      showModeIndicator(`Скорость: ${params.waveSpeed.toFixed(1)}`);
+      break;
+      
+    case 'ArrowDown': // Вниз - уменьшить скорость
+      params.waveSpeed = Math.max(0.1, params.waveSpeed - 0.1);
+      showModeIndicator(`Скорость: ${params.waveSpeed.toFixed(1)}`);
+      break;
+      
+    case 'ArrowRight': // Вправо - увеличить амплитуду
+      params.waveAmplitude = Math.min(1.5, params.waveAmplitude + 0.1);
+      showModeIndicator(`Амплитуда: ${params.waveAmplitude.toFixed(1)}`);
+      break;
+      
+    case 'ArrowLeft': // Влево - уменьшить амплитуду
+      params.waveAmplitude = Math.max(0.1, params.waveAmplitude - 0.1);
+      showModeIndicator(`Амплитуда: ${params.waveAmplitude.toFixed(1)}`);
+      break;
+      
+    case 'r': // R - случайные цвета
+    case 'R':
+      params.colorPaletteIndex = Math.floor(Math.random() * colorPalettes.length);
+      initSquares();
+      showModeIndicator(`Палитра: ${params.colorPaletteIndex + 1}`);
+      break;
+      
+    case 'c': // C - следующая палитра
+    case 'C':
+      params.colorPaletteIndex = (params.colorPaletteIndex + 1) % colorPalettes.length;
+      initSquares();
+      showModeIndicator(`Палитра: ${params.colorPaletteIndex + 1}`);
+      break;
+      
+    case 'm': // M - переключить режим
+    case 'M':
+      params.isWallpaperMode = !params.isWallpaperMode;
+      params.backgroundAlpha = params.isWallpaperMode ? 0.03 : 0.05;
+      showModeIndicator(params.isWallpaperMode ? '🎨 Режим обоев' : '🎬 Режим анимации');
+      break;
+      
+    case 'Escape': // ESC - показать/скрыть меню
+      toggleControls();
+      break;
+  }
+});
+
+// Показать/скрыть управление при клике
+canvas.addEventListener('click', () => {
+  toggleControls();
+});
+
+// Полноэкранный режим
+fullscreenBtn.addEventListener('click', () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(err => {
+      console.log(`Ошибка полноэкранного режима: ${err.message}`);
+    });
+    fullscreenBtn.textContent = '⛶';
+  } else {
+    if (document.exitFullscreen) {
+      document.exitFullscreen();
+      fullscreenBtn.textContent = '⛶';
+    }
+  }
+});
+
+// Изменение иконки при полноэкранном режиме
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) {
+    fullscreenBtn.textContent = '⛶';
+  } else {
+    fullscreenBtn.textContent = '⛶';
+  }
+});
+
+// Автоматически скрыть меню через 5 секунд
+setTimeout(() => {
+  controls.classList.add('hidden');
+  controls.classList.remove('visible');
+}, 5000);
+
+// Показать меню при наведении на верхнюю часть экрана
+let hideControlsTimeout;
+canvas.addEventListener('mousemove', (e) => {
+  if (e.clientY < 50) { // Верхние 50px
+    controls.classList.add('visible');
+    controls.classList.remove('hidden');
+    clearTimeout(hideControlsTimeout);
+    hideControlsTimeout = setTimeout(() => {
+      controls.classList.add('hidden');
+      controls.classList.remove('visible');
+    }, 3000);
+  }
+});
+
+// ---------- ЗАПУСК ----------
+initSquares();
+animate(0);
+
+// Переинициализация при изменении размера окна
+window.addEventListener('resize', () => {
+  resize();
+  initSquares();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Square Touch Limit</title>
+<style>
+  html, body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+ctx.strokeStyle = 'white';
+ctx.lineWidth = 1.5;
+
+// ---------- КВАДРАТЫ ----------
+const squares = [];
+const max = 400; // Уменьшил количество для более четкой волны
+let size = Math.min(canvas.width, canvas.height) * 0.5; // Увеличил размер
+let angle = 35;
+
+// самый большой квадрат - статичный
+const outerSize = size;
+const outerHalf = outerSize / 0.9;
+
+for (let i = 0; i < max; i++) {
+  const half = size * 50;
+  
+  // Максимальный угол поворота, при котором квадрат касается сторон большого квадрата
+  // Формула: maxAngle = atan2(outerHalf - half, outerHalf - half)
+  // Но проще: максимальный угол, когда уголки касаются
+  const maxAngle = Math.PI / 35; // 45 градусов - это максимум
+  
+  squares.push({
+    size,
+    baseAngle: angle,
+    delay: i * 0.15, // Задержка для волнового эффекта
+    maxAngle: maxAngle,
+    // Добавляем амплитуду - большие квадраты качаются сильнее
+    amplitude: 1.0 - (i / max) * 0.05,
+    color: i === 0 ? 'rgba(255, 255, 255, 1)' : 
+           `rgba(255, 255, 255, ${0.1 + 0.9 * (1 - i/max)})`
+  });
+
+  size *= 0.99; // Уменьшаем размер
+  angle = 0; // Все квадраты имеют одинаковый начальный угол
+}
+
+// ---------- РИСОВАНИЕ ----------
+function drawSquare(size, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  ctx.rect(-size / 2, -size / 2, size, size);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- АНИМАЦИЯ ----------
+let time = 0;
+
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+
+  time += 0.016; // Более плавная анимация
+
+  for (let i = 0; i < squares.length; i++) {
+    const s = squares[i];
+    ctx.save();
+
+    if (i === 0) {
+      // самый большой квадрат — статичный якорь
+      ctx.rotate(0);
+      drawSquare(s.size, s.color);
+    } else {
+      // Качаемся СТРОГО от одной стороны до другой
+      // Используем синусоиду с ограничением амплитуды
+      const swing = Math.sin(time - s.delay) * s.maxAngle * s.amplitude;
+      
+      // Рисуем квадрат с поворотом
+      ctx.rotate(swing);
+      drawSquare(s.size, s.color);
+    }
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+  requestAnimationFrame(animate);
+}
+
+// Начальная анимация
+setTimeout(() => {
+  animate();
+}, 100);
+</script>
+
+</body>
+</html>
